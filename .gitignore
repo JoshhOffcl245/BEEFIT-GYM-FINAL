@@ -1,0 +1,25 @@
+# --- AI / Claude Code / tool-specific files (kept locally, never pushed) ---
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+DESIGN.md
+PRODUCT.md
+.impeccable/
+graphify-out/
+.graphifyignore
+.cursor/
+.cursorrules
+
+# --- Dependencies and build output ---
+node_modules/
+dist/
+
+# --- Secrets and local env ---
+.env
+.env.*
+
+# --- Logs / OS junk ---
+*.log
+.DS_Store
+Thumbs.db
