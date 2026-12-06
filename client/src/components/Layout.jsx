@@ -29,7 +29,7 @@ function navFor({ isMember, isAdmin, canViewReports }, cartCount) {
       { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/progress', label: 'My Progress', icon: LineChart },
       { to: '/catalog', label: 'Programs', icon: Dumbbell },
-      { to: '/cart', label: 'Cart', icon: ShoppingCart, badge: cartCount || null },
+      { to: '/cart', label: 'My Cart', icon: ShoppingCart, badge: cartCount || null },
       { to: '/orders', label: 'My Orders', icon: ReceiptText },
       { to: '/profile', label: 'My Profile', icon: UserRound },
     ];

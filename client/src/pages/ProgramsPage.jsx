@@ -84,7 +84,7 @@ export default function ProgramsPage() {
     <>
       <PageHeader
         title="Programs"
-        subtitle="Manage the services catalog that members can order."
+        subtitle="Add and edit the programs members can order."
         actions={<button type="button" className="btn btn-primary" onClick={() => setEditing('new')}><Plus size={18} /> Add program</button>}
       />
       <div className="toolbar">

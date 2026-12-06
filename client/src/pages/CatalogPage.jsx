@@ -26,7 +26,7 @@ export default function CatalogPage() {
   return (
     <>
       <PageHeader
-        title="Programs & Services"
+        title="Programs"
         subtitle="Choose a program, add it to your cart, and pay at the front desk."
         actions={<Link to="/cart" className="btn btn-secondary"><ShoppingCart size={18} /> Cart ({cart.count})</Link>}
       />
@@ -47,7 +47,7 @@ export default function CatalogPage() {
                   <h2>{p.program_name}</h2>
                   {!available && <Badge>Unavailable</Badge>}
                 </div>
-                <p className="program-desc">{p.description || 'No description provided.'}</p>
+                <p className="program-desc">{p.description || 'No description yet.'}</p>
                 <div className="program-meta">
                   <span><CalendarClock size={16} /> {p.duration_weeks} week{p.duration_weeks > 1 ? 's' : ''}</span>
                 </div>

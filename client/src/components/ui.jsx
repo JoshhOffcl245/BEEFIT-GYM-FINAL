@@ -37,7 +37,7 @@ export function Modal({ title, onClose, children, footer, wide = false }) {
 }
 
 /** Confirmation dialog. onConfirm may be async; errors are shown inside the dialog. */
-export function ConfirmDialog({ title, message, confirmLabel = 'Confirm', danger = false, onConfirm, onClose }) {
+export function ConfirmDialog({ title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, onConfirm, onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const run = async () => {
@@ -57,9 +57,9 @@ export function ConfirmDialog({ title, message, confirmLabel = 'Confirm', danger
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>{cancelLabel}</button>
           <button type="button" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={run} disabled={busy}>
-            {busy ? 'Working…' : confirmLabel}
+            {busy ? 'Please wait…' : confirmLabel}
           </button>
         </>
       }

@@ -49,10 +49,10 @@ function ProgressForm({ record, onClose, onSaved }) {
           <input type="date" required max={todayISO()} value={form.date_recorded} onChange={set('date_recorded')} />
         </Field>
         <div className="form-grid">
-          <Field label="Weight (kg)" hint="20 – 350 kg">
+          <Field label="Weight (kg)" hint="20 to 350 kg">
             <input type="number" step="0.1" min="20" max="350" inputMode="decimal" value={form.weight_kg} onChange={set('weight_kg')} />
           </Field>
-          <Field label="Workout duration (min)" hint="0 – 600 minutes">
+          <Field label="Workout duration (min)" hint="0 to 600 minutes">
             <input type="number" step="1" min="0" max="600" inputMode="numeric" value={form.workout_duration_min} onChange={set('workout_duration_min')} />
           </Field>
         </div>
@@ -145,7 +145,7 @@ export function ProgressView({ memberId, readOnly = false }) {
 export default function ProgressPage() {
   return (
     <>
-      <PageHeader title="My Progress" subtitle="Log your weight and workouts and follow your progress over time." />
+      <PageHeader title="My Progress" subtitle="Log your weight and workouts to see how you're progressing." />
       <ProgressView />
     </>
   );

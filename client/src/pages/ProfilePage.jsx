@@ -88,7 +88,7 @@ export default function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="My Profile" subtitle="View and update your personal information." />
+      <PageHeader title="My Profile" subtitle="Update your contact details and password." />
       <Loadable loading={loading && !data} error={error} onRetry={reload}>
         {data && form && (
           <div className="grid-2 align-start">

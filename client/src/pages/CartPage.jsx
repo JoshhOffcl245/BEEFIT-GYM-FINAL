@@ -63,7 +63,7 @@ export default function CartPage() {
               <dt>Items</dt><dd>{cart.count}</dd>
               <dt>Total</dt><dd className="total">{peso(cart.total)}</dd>
             </dl>
-            <p className="muted small">Payment is made at the front desk (cash, GCash or Maya). Your order stays Pending until it is paid.</p>
+            <p className="muted small">Pay at the front desk with cash or e-payment (GCash or Maya). Your order stays Pending until you pay.</p>
             <FormError message={error} />
             <button type="button" className="btn btn-primary btn-block" onClick={checkout} disabled={busy}>
               <ShoppingBag size={18} /> {busy ? 'Placing order…' : 'Place order'}

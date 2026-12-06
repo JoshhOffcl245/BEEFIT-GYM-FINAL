@@ -19,11 +19,11 @@ export function AuthShell({ title, subtitle, children, footer }) {
       <section className="auth-hero">
         <Logo />
         <div>
-          <h2>Train harder.<br />Track smarter.</h2>
-          <p>Members log their progress and order programs online. Staff process orders, payments and reports in the same place.</p>
+          <h2>One system for members and staff.</h2>
+          <p>Members log their progress and order programs online. Staff process those orders, record payments and run reports.</p>
         </div>
         <div>
-          <p className="legend-title">Every status has its plate colour</p>
+          <p className="legend-title">What the status colours mean</p>
           <ul className="plate-legend">
             {PLATE_LEGEND.map(([plate, name, meaning]) => (
               <li key={name} style={{ '--plate': plate }}>

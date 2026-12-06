@@ -8,10 +8,10 @@ import { PageHeader, StatCard, Badge, Loadable } from '../components/ui.jsx';
 import ProgressChart from '../components/ProgressChart.jsx';
 
 const STATUS_HELP = {
-  Active: 'You are enrolled in a paid program that is still running.',
+  Active: 'You have a paid program that is still running.',
   Pending: 'You have an order waiting for payment at the front desk.',
-  Delinquent: 'An order has been unpaid for more than 7 days. Please settle it at the front desk.',
-  Inactive: 'You have no running program. Browse programs to get started.',
+  Delinquent: 'One of your orders has been unpaid for more than 7 days. Please pay it at the front desk.',
+  Inactive: 'You have no running program. Browse the programs to sign up for one.',
 };
 const STATUS_ICON = { Active: CheckCircle2, Pending: Clock, Delinquent: TriangleAlert, Inactive: CircleMinus };
 
@@ -22,7 +22,7 @@ function MemberDashboard({ data, name }) {
     <>
       <PageHeader
         title={`Hi, ${name.split(' ')[0]}!`}
-        subtitle="Here is your fitness and membership overview."
+        subtitle="Your workouts, orders and membership status."
         actions={<Link to="/progress" className="btn btn-primary"><Plus size={18} /> Log progress</Link>}
       />
       <div className={`status-banner status-${stats.member_status.toLowerCase()}`}>
@@ -82,7 +82,7 @@ function StaffDashboard({ data, user, canViewReports }) {
     <>
       <PageHeader
         title={`Good day, ${user.name.split(' ')[0]}`}
-        subtitle={`${user.role} dashboard: today's operations at a glance.`}
+        subtitle={`${user.role} view of today's orders, sales and unpaid balances.`}
         actions={<Link to="/orders" className="btn btn-primary"><ReceiptText size={18} /> Process orders</Link>}
       />
       <div className="stat-grid stat-grid-6">

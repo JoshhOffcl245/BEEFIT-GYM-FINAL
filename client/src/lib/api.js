@@ -15,11 +15,11 @@ export async function api(path, { method = 'GET', body } = {}) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new Error('Cannot reach the server. Please check that the Beefit server is running.');
+    throw new Error("Can't reach the server. Check that the Beefit server is running, then try again.");
   }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && token) window.dispatchEvent(new Event('beefit:logout'));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
+  if (!res.ok) throw new Error(data.error || `Something went wrong (error ${res.status}). Please try again.`);
   return data;
 }
 

@@ -180,6 +180,7 @@ function OrderDetail({ orderId, onClose, onChanged }) {
           title="Cancel order"
           message={`Cancel order #${orderId}? This cannot be undone.`}
           confirmLabel="Cancel order"
+          cancelLabel="Keep order"
           danger
           onClose={() => setConfirm(null)}
           onConfirm={async () => {
@@ -192,7 +193,7 @@ function OrderDetail({ orderId, onClose, onChanged }) {
       {confirm === 'delete' && (
         <ConfirmDialog
           title="Delete order"
-          message={`Permanently delete order #${orderId} and its items?`}
+          message={`Delete order #${orderId} and its items? This cannot be undone.`}
           confirmLabel="Delete"
           danger
           onClose={() => setConfirm(null)}

@@ -8,7 +8,7 @@ export class HttpError extends Error {
 }
 
 export const bad = (msg) => new HttpError(400, msg);
-export const notFound = (what = 'Record') => new HttpError(404, `${what} not found.`);
+export const notFound = (what = 'Record') => new HttpError(404, `${what} not found. It may have been deleted.`);
 
 export const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -98,7 +98,7 @@ const CHECK_MESSAGES = {
   chk_progress_duration: 'Workout duration must be between 0 and 600 minutes.',
   chk_progress_has_data: 'Enter at least a weight or a workout duration.',
   chk_payment_amount: 'Payment amount must be greater than zero.',
-  chk_payment_ref: 'E-payments (GCash/Maya) require a reference number.',
+  chk_payment_ref: 'Enter a reference number for e-payments (GCash or Maya).',
   chk_payment_method: 'Payment method must be Cash or E-payment.',
   chk_program_price: 'Price must be greater than zero.',
   chk_program_duration: 'Duration must be at least 1 week.',
@@ -106,7 +106,7 @@ const CHECK_MESSAGES = {
 
 export function errorHandler(err, req, res, _next) {
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
-  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON body.' });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request body is not valid JSON.' });
 
   // Business-rule errors raised with SIGNAL SQLSTATE '45000' in procedures/triggers
   if (err.sqlState === '45000') return res.status(400).json({ error: err.sqlMessage });
@@ -118,18 +118,18 @@ export function errorHandler(err, req, res, _next) {
   if (err.errno === 4025 || err.errno === 3819) {
     // CHECK constraint violated (MariaDB 4025 / MySQL 3819)
     const key = Object.keys(CHECK_MESSAGES).find((k) => err.sqlMessage?.includes(k));
-    return res.status(400).json({ error: key ? CHECK_MESSAGES[key] : 'A value is outside the allowed range.' });
+    return res.status(400).json({ error: key ? CHECK_MESSAGES[key] : 'One of the values is outside the allowed range. Check the form and try again.' });
   }
   if (err.code === 'ER_ROW_IS_REFERENCED_2' || err.code === 'ER_ROW_IS_REFERENCED') {
-    return res.status(409).json({ error: 'This record is still used by other records and cannot be deleted.' });
+    return res.status(409).json({ error: "This record can't be deleted because other records still use it." });
   }
-  if (err.code === 'ER_NO_REFERENCED_ROW_2') return res.status(400).json({ error: 'A related record does not exist.' });
-  if (err.code === 'ER_DATA_TOO_LONG') return res.status(400).json({ error: 'One of the values is too long.' });
+  if (err.code === 'ER_NO_REFERENCED_ROW_2') return res.status(400).json({ error: 'A linked record no longer exists. Refresh the page and try again.' });
+  if (err.code === 'ER_DATA_TOO_LONG') return res.status(400).json({ error: 'One of the values is too long. Shorten it and try again.' });
   if (err.code === 'ECONNREFUSED' || err.code === 'ER_BAD_DB_ERROR') {
     console.error(err.message);
-    return res.status(503).json({ error: 'The database is not available. Please make sure MySQL is running.' });
+    return res.status(503).json({ error: "Can't connect to the database. Make sure MySQL is running in XAMPP, then try again." });
   }
 
   console.error(err);
-  res.status(500).json({ error: 'Something went wrong on the server.' });
+  res.status(500).json({ error: 'Something went wrong on the server. Please try again.' });
 }
