@@ -9,8 +9,8 @@ import { passwordProblem } from './RegisterPage.jsx';
 
 const ROLES = ['Trainer', 'Cashier', 'Manager', 'Admin'];
 const ROLE_ACCESS = {
-  Trainer: 'Programs, orders, payments, members (view)',
-  Cashier: 'Programs, orders, payments, members (view)',
+  Trainer: 'Programs, orders and members (view only)',
+  Cashier: 'Orders and payments; programs and members (view)',
   Manager: 'Everything staff can do, plus reports',
   Admin: 'Full access: accounts, reports and audit log',
 };

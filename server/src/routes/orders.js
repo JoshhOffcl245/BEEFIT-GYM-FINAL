@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { query, callWithOut } from '../db.js';
+import { query, callWithOut, deleteAudited } from '../db.js';
 import { allow } from '../auth.js';
 import { wrap, bad, id, number, text, oneOf, notFound, HttpError } from '../http.js';
 
@@ -7,6 +7,7 @@ import { wrap, bad, id, number, text, oneOf, notFound, HttpError } from '../http
 const router = Router();
 export const ORDER_STATUSES = ['Pending', 'Processing', 'Completed', 'Cancelled'];
 const PAYMENT_METHODS = ['Cash', 'E-payment'];
+const ORDER_HANDLERS = ['Cashier', 'Manager', 'Admin']; // Trainers can view orders but not take money or change them
 
 const ORDER_SELECT = `
   SELECT o.order_id, o.member_id, m.full_name AS member_name, o.staff_id, s.full_name AS staff_name,
@@ -80,7 +81,7 @@ router.post('/', allow('member'), wrap(async (req, res) => {
 }));
 
 // FR 6: update order status -> sp_update_order_status (Cancelled calls txn_cancel_order)
-router.patch('/:id/status', allow('member', 'staff'), wrap(async (req, res) => {
+router.patch('/:id/status', allow('member', ...ORDER_HANDLERS), wrap(async (req, res) => {
   const status = oneOf(req.body.status, 'Status', ORDER_STATUSES);
   const order = await findOrder(id(req.params.id), req.user);
 
@@ -94,7 +95,7 @@ router.patch('/:id/status', allow('member', 'staff'), wrap(async (req, res) => {
 }));
 
 // Payment of fees -> txn_record_payment
-router.post('/:id/payments', allow('staff'), wrap(async (req, res) => {
+router.post('/:id/payments', allow(...ORDER_HANDLERS), wrap(async (req, res) => {
   const orderId = id(req.params.id);
   const amount = number(req.body.amount, 'Amount', { min: 0.01, max: 10000000 });
   const method = oneOf(req.body.payment_method, 'Payment method', PAYMENT_METHODS);
@@ -108,10 +109,14 @@ router.post('/:id/payments', allow('staff'), wrap(async (req, res) => {
 
 router.delete('/:id', allow('Admin'), wrap(async (req, res) => {
   const order = await findOrder(id(req.params.id), req.user);
-  if (!['Pending', 'Cancelled'].includes(order.order_status)) {
-    throw bad('Only pending or cancelled orders can be deleted. Paid orders are kept for the sales records.');
+  const [{ payments }] = await query('SELECT COUNT(*) AS payments FROM payment WHERE order_id = ?', [order.order_id]);
+  if (!['Pending', 'Cancelled'].includes(order.order_status) || payments) {
+    throw bad('Only pending or cancelled orders with no payments can be deleted. Orders with payments are kept for the sales records.');
   }
-  await query('DELETE FROM orders WHERE order_id = ?', [order.order_id]);
+  await deleteAudited('DELETE FROM orders WHERE order_id = ?', [order.order_id], {
+    table: 'orders', recordId: order.order_id, actorId: req.user.id,
+    details: `Order deleted (${order.order_status}, ${order.member_name}, total ${order.total_amount})`,
+  });
   res.json({ message: `Order #${order.order_id} deleted.` });
 }));
 

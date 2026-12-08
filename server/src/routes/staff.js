@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { query } from '../db.js';
+import { query, deleteAudited } from '../db.js';
 import { allow, STAFF_ROLES } from '../auth.js';
 import { wrap, bad, id, text, email, password, phone, oneOf, notFound, HttpError } from '../http.js';
 
@@ -63,7 +63,11 @@ router.put('/:id', wrap(async (req, res) => {
 router.delete('/:id', wrap(async (req, res) => {
   const staffId = id(req.params.id);
   if (staffId === req.user.id) throw bad('You cannot delete your own account while logged in.');
-  const result = await query('DELETE FROM staff WHERE staff_id = ?', [staffId]);
+  const [staff] = await query('SELECT full_name, role FROM staff WHERE staff_id = ?', [staffId]);
+  if (!staff) throw notFound('Staff member');
+  const result = await deleteAudited('DELETE FROM staff WHERE staff_id = ?', [staffId], {
+    table: 'staff', recordId: staffId, actorId: req.user.id, details: `Staff account deleted: ${staff.full_name} (${staff.role})`,
+  });
   if (!result.affectedRows) throw notFound('Staff member');
   res.json({ message: 'Staff account deleted.' });
 }));

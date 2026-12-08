@@ -83,7 +83,8 @@ function StatusForm({ order, onDone }) {
       <FormError message={error} />
       <div className="inline-form">
         <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="New order status">
-          {STATUSES.map((s) => <option key={s}>{s}</option>)}
+          {/* orders only move forward, so Pending is offered only while the order is still Pending */}
+          {STATUSES.filter((s) => s !== 'Pending' || order.order_status === 'Pending').map((s) => <option key={s}>{s}</option>)}
         </select>
         <button type="submit" className="btn btn-secondary" disabled={busy || status === order.order_status}>{busy ? 'Updating…' : 'Update'}</button>
       </div>
@@ -93,7 +94,7 @@ function StatusForm({ order, onDone }) {
 }
 
 function OrderDetail({ orderId, onClose, onChanged }) {
-  const { isStaff, isMember, isAdmin } = useAuth();
+  const { canHandleOrders, isMember, isAdmin } = useAuth();
   const toast = useToast();
   const { data: order, loading, error, reload } = useApi(`/orders/${orderId}`);
   const [confirm, setConfirm] = useState(null); // 'cancel' | 'delete'
@@ -157,7 +158,7 @@ function OrderDetail({ orderId, onClose, onChanged }) {
               </Loadable>
             </div>
 
-            {isStaff && (
+            {canHandleOrders && (
               <div className="grid-2 align-start">
                 {open ? <PaymentForm key={order.balance} order={order} onDone={changed} /> : <div className="panel muted">This order is {order.order_status.toLowerCase()}; no more payments can be recorded.</div>}
                 <StatusForm key={order.order_status} order={order} onDone={changed} />
@@ -168,7 +169,7 @@ function OrderDetail({ orderId, onClose, onChanged }) {
               {isMember && order.order_status === 'Pending' && (
                 <button type="button" className="btn btn-danger-ghost" onClick={() => setConfirm('cancel')}><XCircle size={18} /> Cancel order</button>
               )}
-              {isAdmin && ['Pending', 'Cancelled'].includes(order.order_status) && (
+              {isAdmin && ['Pending', 'Cancelled'].includes(order.order_status) && !order.payments.length && (
                 <button type="button" className="btn btn-danger-ghost" onClick={() => setConfirm('delete')}><Trash2 size={18} /> Delete order</button>
               )}
             </div>

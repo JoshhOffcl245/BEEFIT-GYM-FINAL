@@ -58,6 +58,19 @@ test('authentication and validation', async () => {
   assert.ok(admin && cashier && manager && trainer && juan, 'all demo logins work');
   const me = await api('GET', '/auth/me', admin);
   assert.equal(me.body.user.role, 'Admin');
+
+  // impossible dates are a 400, not a 500 from MySQL strict mode
+  const feb31 = await api('POST', '/progress', juan, { date_recorded: '2026-02-31', weight_kg: 70 });
+  assert.equal(feb31.status, 400);
+  assert.match(feb31.body.error, /valid date/);
+  assert.equal((await api('GET', '/reports/sales?from=2026-02-30&to=2026-03-05', admin)).status, 400);
+  assert.equal((await api('POST', '/progress', juan, { date_recorded: ['2026-01-01'], weight_kg: 70 })).status, 400);
+  const leap = await api('POST', '/progress', juan, { date_recorded: '2024-02-29', weight_kg: 70 });
+  assert.equal(leap.status, 201, 'leap day is valid');
+  await api('DELETE', `/progress/${leap.body.progress_id}`, juan); // keep juan's history as the later tests expect
+
+  const big = await api('POST', '/progress', juan, { notes: 'x'.repeat(200000) });
+  assert.equal(big.status, 413);
 });
 
 test('sp_register_member: registers, derives username, rejects duplicate emails', async () => {
@@ -164,16 +177,20 @@ test('member order rules and admin delete', async () => {
 });
 
 test('trg_program_after_update writes the audit log; program CRUD', async () => {
-  const created = await api('POST', '/programs', trainer, { program_name: 'Test Program', price: 999, duration_weeks: 2 });
+  assert.equal((await api('POST', '/programs', trainer, { program_name: 'Trainer Program', price: 999, duration_weeks: 2 })).status, 403, 'trainers cannot change the catalog');
+  const created = await api('POST', '/programs', manager, { program_name: 'Test Program', price: 999, duration_weeks: 2 });
   assert.equal(created.status, 201);
   const pid = created.body.program_id;
-  await api('PUT', `/programs/${pid}`, trainer, { program_name: 'Test Program', price: 1099, duration_weeks: 2, availability: 'Unavailable' });
+  await api('PUT', `/programs/${pid}`, manager, { program_name: 'Test Program', price: 1099, duration_weeks: 2, availability: 'Unavailable' });
   const audit = (await api('GET', '/audit?table=program', admin)).body.filter((a) => a.record_id === pid);
   assert.deepEqual(audit.map((a) => a.action).sort(), ['AVAILABILITY_CHANGE', 'PRICE_CHANGE']);
-  assert.equal(audit[0].actor_name, 'Marco Dela Rosa');
-  assert.equal((await api('POST', '/programs', trainer, { program_name: 'Bad', price: -5, duration_weeks: 2 })).status, 400);
-  assert.equal((await api('DELETE', '/programs/1', trainer)).status, 409, 'program with orders is protected');
-  assert.equal((await api('DELETE', `/programs/${pid}`, trainer)).status, 200);
+  assert.equal(audit[0].actor_name, 'Liza Mendoza');
+  assert.equal((await api('POST', '/programs', manager, { program_name: 'Bad', price: -5, duration_weeks: 2 })).status, 400);
+  assert.equal((await api('DELETE', `/programs/${pid}`, trainer)).status, 403);
+  assert.equal((await api('DELETE', '/programs/1', manager)).status, 409, 'program with orders is protected');
+  assert.equal((await api('DELETE', `/programs/${pid}`, manager)).status, 200);
+  const del = (await api('GET', '/audit?table=program', admin)).body.find((a) => a.record_id === pid && a.action === 'DELETE');
+  assert.ok(del, 'program delete is in the audit log');
 });
 
 test('progress CRUD + fn_weight_change + fn_member_status', async () => {
@@ -229,4 +246,42 @@ test('admin manages staff and member accounts', async () => {
   assert.equal(reg.actor_name, 'Ramon Villanueva');
   assert.equal((await api('PUT', `/members/${m.body.member_id}`, admin, { full_name: 'Walk In Updated', email_address: 'walkin@example.com', membership_type: 'Premium' })).status, 200);
   assert.equal((await api('DELETE', `/members/${m.body.member_id}`, admin)).status, 200);
+});
+
+test('loophole fixes: roles, forward-only status, protected history, stale tokens, login limit', async () => {
+  // trainers can view orders but not take payments or change status
+  const order = (await api('POST', '/orders', juan, { items: [{ program_id: 5, quantity: 1 }] })).body; // 1200
+  assert.equal((await api('GET', `/orders/${order.order_id}`, trainer)).status, 200);
+  assert.equal((await api('POST', `/orders/${order.order_id}/payments`, trainer, { amount: 1200, payment_method: 'Cash' })).status, 403);
+  assert.equal((await api('PATCH', `/orders/${order.order_id}/status`, trainer, { status: 'Processing' })).status, 403);
+
+  // a partly paid order cannot be pushed back to Pending (which would let the member cancel it as a refund)
+  await api('POST', `/orders/${order.order_id}/payments`, cashier, { amount: 500, payment_method: 'Cash' });
+  const back = await api('PATCH', `/orders/${order.order_id}/status`, cashier, { status: 'Pending' });
+  assert.equal(back.status, 400);
+  assert.match(back.body.error, /back to Pending/);
+  assert.equal((await api('PATCH', `/orders/${order.order_id}/status`, juan, { status: 'Cancelled' })).status, 400);
+
+  // orders with payments (even refunded ones) and members with payments cannot be deleted
+  await api('PATCH', `/orders/${order.order_id}/status`, cashier, { status: 'Cancelled' });
+  assert.equal((await api('DELETE', `/orders/${order.order_id}`, admin)).status, 400);
+  const delMember = await api('DELETE', '/members/1', admin);
+  assert.equal(delMember.status, 409);
+  assert.match(delMember.body.error, /payment history/);
+
+  // a demoted or deleted account loses access straight away, without waiting for the token to expire
+  const s = (await api('POST', '/staff', admin, { full_name: 'Temp Admin', contact_number: '09170000001', email_address: 'temp.admin@beefit.com', role: 'Admin', username: 'tempadmin', password: 'tempadmin1' })).body;
+  const tempToken = await (async () => (await api('POST', '/auth/login', null, { email: 'temp.admin@beefit.com', password: 'tempadmin1' })).body.token)();
+  assert.equal((await api('GET', '/staff', tempToken)).status, 200);
+  await api('PUT', `/staff/${s.staff_id}`, admin, { ...s, role: 'Trainer' });
+  assert.equal((await api('GET', '/staff', tempToken)).status, 403, 'old token carries the new role');
+  await api('DELETE', `/staff/${s.staff_id}`, admin);
+  assert.equal((await api('GET', '/dashboard', tempToken)).status, 401, 'deleted account is signed out');
+  assert.ok((await api('GET', '/audit?table=staff', admin)).body.some((a) => a.record_id === s.staff_id && a.action === 'DELETE'));
+
+  // login attempt limit: 5 failures, then locked
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await api('POST', '/auth/login', null, { email: 'nobody@example.com', password: 'wrong' })).status, 401);
+  }
+  assert.equal((await api('POST', '/auth/login', null, { email: 'nobody@example.com', password: 'wrong' })).status, 429);
 });

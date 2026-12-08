@@ -8,7 +8,7 @@ const router = Router();
 router.use(allow('Admin'));
 
 router.get('/', wrap(async (req, res) => {
-  const table = req.query.table ? oneOf(req.query.table, 'Table', ['member', 'orders', 'payment', 'program']) : null;
+  const table = req.query.table ? oneOf(req.query.table, 'Table', ['member', 'orders', 'payment', 'program', 'staff']) : null;
   const rows = await query(
     `SELECT a.log_id, a.table_name, a.record_id, a.action, a.details, a.actor_type, a.actor_id, a.logged_at,
             CASE a.actor_type WHEN 'staff' THEN s.full_name WHEN 'member' THEN m.full_name ELSE 'System' END AS actor_name

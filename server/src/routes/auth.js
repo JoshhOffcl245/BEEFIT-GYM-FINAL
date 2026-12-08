@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { query, callWithOut } from '../db.js';
-import { signToken, requireAuth } from '../auth.js';
+import { signToken, requireAuth, assertLoginAllowed, recordLoginFailure, clearLoginFailures } from '../auth.js';
 import { wrap, bad, HttpError, text, email, password, phone, date, oneOf } from '../http.js';
 
 export const MEMBERSHIP_TYPES = ['Regular', 'Premium', 'Student'];
@@ -30,14 +30,18 @@ router.post('/login', wrap(async (req, res) => {
   const mail = email(req.body.email);
   const pw = typeof req.body.password === 'string' ? req.body.password : '';
   if (!pw) throw bad('Password is required.');
+  const limitKey = `${req.ip}|${mail}`;
+  assertLoginAllowed(limitKey);
 
   const [staff] = await query('SELECT staff_id, full_name, email_address, role, password FROM staff WHERE email_address = ?', [mail]);
   const [member] = staff ? [] : await query('SELECT member_id, full_name, email_address, password FROM member WHERE email_address = ?', [mail]);
   const account = staff || member;
 
   if (!account || !(await bcrypt.compare(pw, account.password))) {
+    recordLoginFailure(limitKey);
     throw new HttpError(401, 'Incorrect email or password.');
   }
+  clearLoginFailures(limitKey);
 
   const user = staff
     ? { id: staff.staff_id, kind: 'staff', role: staff.role, name: staff.full_name, email: staff.email_address }

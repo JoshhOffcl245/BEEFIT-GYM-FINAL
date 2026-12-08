@@ -9,6 +9,7 @@ const TABLES = [
   { value: 'payment', label: 'Payments' },
   { value: 'program', label: 'Programs' },
   { value: 'member', label: 'Members' },
+  { value: 'staff', label: 'Staff' },
 ];
 
 // Accountability trail written by triggers (program changes) and procedures (orders, payments, registrations)
@@ -18,7 +19,7 @@ export default function AuditPage() {
 
   return (
     <>
-      <PageHeader title="Audit Log" subtitle="Who did what and when: registrations, orders, payments and program changes." />
+      <PageHeader title="Audit Log" subtitle="Who did what and when: registrations, orders, payments, program changes and deletions." />
       <div className="toolbar">
         <div className="segmented" role="group" aria-label="Filter by record type">
           {TABLES.map((t) => (

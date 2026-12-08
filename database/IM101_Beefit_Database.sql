@@ -13,7 +13,7 @@
 --    6. Sample data      (10+ rows in every main table)
 --
 --  Load:  mysql -u root -p < IM101_Beefit_Database.sql   (or phpMyAdmin > Import)
---  Demo accounts all use the password:  Beefit@123
+--  Demo accounts all use the password:  Beefit@123   (localhost use only)
 -- =====================================================================
 
 DROP DATABASE IF EXISTS beefit_gym;
@@ -300,6 +300,8 @@ END$$
 -- trg_order_before_update (BEFORE UPDATE): order business rules enforced by the database
 --   1. Completed and Cancelled orders are final: status and total can no longer change.
 --   2. An order cannot be marked Completed while it still has an unpaid balance.
+--   3. Orders only move forward: once out of Pending they cannot go back to Pending
+--      (otherwise a paid order could be reopened and cancelled by the member as a refund).
 CREATE TRIGGER trg_order_before_update
 BEFORE UPDATE ON orders
 FOR EACH ROW
@@ -315,6 +317,11 @@ BEGIN
                                WHERE order_id = NEW.order_id AND payment_status = 'Paid') > 0 THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'An order cannot be completed while it still has an unpaid balance.';
+    END IF;
+
+    IF NEW.order_status = 'Pending' AND OLD.order_status <> 'Pending' THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'An order cannot be moved back to Pending.';
     END IF;
 END$$
 

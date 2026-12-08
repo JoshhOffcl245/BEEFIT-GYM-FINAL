@@ -21,6 +21,27 @@ export async function query(sql, params = []) {
   return rows;
 }
 
+/** Runs a DELETE and writes its audit_log row in one transaction, so a delete is never left unlogged. */
+export async function deleteAudited(sql, params, { table, recordId, details, actorId }) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [result] = await conn.query(sql, params);
+    if (result.affectedRows) {
+      await conn.query(
+        `INSERT INTO audit_log (table_name, record_id, action, details, actor_type, actor_id) VALUES (?, ?, 'DELETE', ?, 'staff', ?)`,
+        [table, recordId, details.slice(0, 500), actorId]);
+    }
+    await conn.commit();
+    return result;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
 /**
  * CALL a stored procedure that has OUT parameters and return them.
  * Example: callWithOut('txn_place_order', [memberId, json], ['order_id'])  ->  { order_id: 14 }

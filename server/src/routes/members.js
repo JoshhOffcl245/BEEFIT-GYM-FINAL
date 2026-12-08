@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { query, callWithOut } from '../db.js';
+import { query, callWithOut, deleteAudited } from '../db.js';
 import { allow } from '../auth.js';
 import { wrap, id, text, email, password, phone, date, oneOf, notFound, HttpError } from '../http.js';
 import { MEMBERSHIP_TYPES } from './auth.js';
@@ -66,11 +66,22 @@ router.put('/:id', allow('Admin'), wrap(async (req, res) => {
   res.json({ member_id: memberId, ...m });
 }));
 
-// ON DELETE CASCADE removes the member's orders, order lines, payments and progress records
+// ON DELETE CASCADE removes the member's orders, order lines and progress records.
+// Members with any payment are refused, so paid history can't be erased through this route.
 router.delete('/:id', allow('Admin'), wrap(async (req, res) => {
-  const result = await query('DELETE FROM member WHERE member_id = ?', [id(req.params.id)]);
+  const memberId = id(req.params.id);
+  const [member] = await query(
+    'SELECT full_name, (SELECT COUNT(*) FROM payment p WHERE p.member_id = m.member_id) AS payments FROM member m WHERE member_id = ?',
+    [memberId]);
+  if (!member) throw notFound('Member');
+  if (member.payments) {
+    throw new HttpError(409, "This member has payment history, so the account can't be deleted. Payment records are kept for the sales reports.");
+  }
+  const result = await deleteAudited('DELETE FROM member WHERE member_id = ?', [memberId], {
+    table: 'member', recordId: memberId, actorId: req.user.id, details: `Member deleted: ${member.full_name}`,
+  });
   if (!result.affectedRows) throw notFound('Member');
-  res.json({ message: 'Member deleted together with their orders, payments and progress records.' });
+  res.json({ message: 'Member deleted together with their unpaid orders and progress records.' });
 }));
 
 export default router;

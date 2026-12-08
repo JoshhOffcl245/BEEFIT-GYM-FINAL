@@ -161,7 +161,7 @@ export default function MembersPage() {
       {deleting && (
         <ConfirmDialog
           title="Delete member"
-          message={`Delete ${deleting.full_name}? Their orders, payments and progress records will also be deleted. This cannot be undone.`}
+          message={`Delete ${deleting.full_name}? Their unpaid orders and progress records will also be deleted. This cannot be undone. Members with payment history can't be deleted.`}
           confirmLabel="Delete member"
           danger
           onClose={() => setDeleting(null)}

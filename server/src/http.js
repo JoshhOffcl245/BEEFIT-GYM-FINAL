@@ -62,7 +62,11 @@ export function date(value, label, { required = true, notFuture = false } = {}) 
     if (required) throw bad(`${label} is required.`);
     return null;
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) throw bad(`${label} must be a valid date.`);
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw bad(`${label} must be a valid date.`);
+  // Date.parse accepts 2026-02-31 (rolls it over to March), so check the day really exists
+  const [y, m, d] = value.split('-').map(Number);
+  const real = new Date(Date.UTC(y, m - 1, d));
+  if (real.getUTCMonth() !== m - 1 || real.getUTCDate() !== d) throw bad(`${label} must be a valid date.`);
   if (notFuture && value > today()) throw bad(`${label} cannot be in the future.`);
   return value;
 }
@@ -107,6 +111,7 @@ const CHECK_MESSAGES = {
 export function errorHandler(err, req, res, _next) {
   if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request body is not valid JSON.' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'The request is too large. Shorten the text and try again.' });
 
   // Business-rule errors raised with SIGNAL SQLSTATE '45000' in procedures/triggers
   if (err.sqlState === '45000') return res.status(400).json({ error: err.sqlMessage });

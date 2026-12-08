@@ -9,14 +9,17 @@ export function CartProvider({ children }) {
   const { user, isMember } = useAuth();
   const key = isMember ? `beefit_cart_${user.id}` : null;
   const [items, setItems] = useState([]);
+  const [loadedKey, setLoadedKey] = useState(null);
 
   useEffect(() => {
     setItems(key ? JSON.parse(localStorage.getItem(key) || '[]') : []);
+    setLoadedKey(key);
   }, [key]);
 
+  // Save only once this key's cart has been loaded, so the empty first render never overwrites it
   useEffect(() => {
-    if (key) localStorage.setItem(key, JSON.stringify(items));
-  }, [key, items]);
+    if (key && loadedKey === key) localStorage.setItem(key, JSON.stringify(items));
+  }, [key, loadedKey, items]);
 
   const value = useMemo(() => ({
     items,

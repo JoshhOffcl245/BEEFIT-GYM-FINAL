@@ -3,6 +3,7 @@ import { Plus, Pencil, Trash2, Search } from 'lucide-react';
 import { api, useApi } from '../lib/api.js';
 import { peso, fmtDate } from '../lib/format.js';
 import { useToast } from '../components/Toast.jsx';
+import { useAuth } from '../lib/auth.jsx';
 import { PageHeader, Badge, Field, FormError, Modal, ConfirmDialog, Loadable } from '../components/ui.jsx';
 
 function ProgramForm({ program, onClose, onSaved }) {
@@ -72,6 +73,7 @@ function ProgramForm({ program, onClose, onSaved }) {
 // FR 6 / Services Management module
 export default function ProgramsPage() {
   const toast = useToast();
+  const { canManagePrograms } = useAuth();
   const { data, loading, error, reload } = useApi('/programs');
   const [editing, setEditing] = useState(null); // null | 'new' | program
   const [deleting, setDeleting] = useState(null);
@@ -84,8 +86,8 @@ export default function ProgramsPage() {
     <>
       <PageHeader
         title="Programs"
-        subtitle="Add and edit the programs members can order."
-        actions={<button type="button" className="btn btn-primary" onClick={() => setEditing('new')}><Plus size={18} /> Add program</button>}
+        subtitle={canManagePrograms ? 'Add and edit the programs members can order.' : 'The programs members can order. Managers and admins can change them.'}
+        actions={canManagePrograms && <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}><Plus size={18} /> Add program</button>}
       />
       <div className="toolbar">
         <label className="search">
@@ -98,7 +100,7 @@ export default function ProgramsPage() {
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>Program</th><th className="num">Price</th><th className="num">Weeks</th><th>Availability</th><th className="num">Ordered</th><th>Managed by</th><th className="actions-col">Actions</th></tr>
+                <tr><th>Program</th><th className="num">Price</th><th className="num">Weeks</th><th>Availability</th><th className="num">Ordered</th><th>Managed by</th>{canManagePrograms && <th className="actions-col">Actions</th>}</tr>
               </thead>
               <tbody>
                 {rows.map((p) => (
@@ -109,10 +111,12 @@ export default function ProgramsPage() {
                     <td><Badge>{p.availability}</Badge></td>
                     <td className="num">{p.times_ordered}</td>
                     <td>{p.managed_by || '—'}<div className="muted small">{fmtDate(p.updated_at?.slice(0, 10))}</div></td>
-                    <td className="actions-col">
-                      <button type="button" className="icon-btn" onClick={() => setEditing(p)} aria-label={`Edit ${p.program_name}`}><Pencil size={16} /></button>
-                      <button type="button" className="icon-btn danger" onClick={() => setDeleting(p)} aria-label={`Delete ${p.program_name}`}><Trash2 size={16} /></button>
-                    </td>
+                    {canManagePrograms && (
+                      <td className="actions-col">
+                        <button type="button" className="icon-btn" onClick={() => setEditing(p)} aria-label={`Edit ${p.program_name}`}><Pencil size={16} /></button>
+                        <button type="button" className="icon-btn danger" onClick={() => setDeleting(p)} aria-label={`Delete ${p.program_name}`}><Trash2 size={16} /></button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
