@@ -78,13 +78,3 @@ The server reads these optional environment variables: `DB_HOST`, `DB_PORT`, `DB
 2. **Payment rollback:** open an order with a balance, choose *E-payment*, and enter the reference number `GC-1001`, which an earlier payment already uses. The app reports a duplicate reference and saves no payment. The overpayment case is covered by `npm test`, because the form already limits the amount to the balance.
 3. **Cancel rollback (procedure → transaction → trigger):** open a *Completed* order, choose *Cancelled*, and click *Update*. `sp_update_order_status` calls `txn_cancel_order`. Refunds are written first, then the trigger rejects the order update, so the whole transaction rolls back and the payments stay *Paid*.
 4. **Trigger guard:** pay part of an order, then try to set it to *Completed*. The app says "An order cannot be completed while it still has an unpaid balance."
-
-## Changes from the CC105 paper, and why
-
-- **The table is named `orders`**, not `order`, because ORDER is a reserved word in SQL.
-- **Allowed values follow the domain constraints.** Membership is Regular, Premium, or Student. Payment method is Cash or E-payment, and E-payment requires a reference number. Order status adds *Processing*, which means partly paid. Payment status adds *Refunded*, needed for cancellations. Availability is Available or Unavailable.
-- **`contact_number` and `date_of_birth` are optional for members**, because FR 1 requires only name, email, and password.
-- **Deleting a staff member sets `staff_id` to NULL** in orders and programs instead of deleting those rows, so sales history is kept.
-- **A program that has been ordered cannot be deleted** (`program_detail → program` is RESTRICT); set it to Unavailable instead. Other child rows cascade: member → orders → line items and payments, and member → progress records. The API refuses to delete members or orders that have payments, so paid history is never erased, and every delete is written to the audit log.
-- **Added the `audit_log` and `daily_sales_summary` tables** (CC105 §3.6, accountability and reporting). Triggers and procedures fill them.
-- **`updated_at` columns use `ON UPDATE CURRENT_TIMESTAMP`**, so the three triggers are reserved for real business rules.
